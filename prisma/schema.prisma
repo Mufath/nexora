@@ -1,0 +1,463 @@
+// Prisma schema for NEXORA - Business Operating System
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// AUTH & BUSINESS
+// ============================================================
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String
+  passwordHash  String
+  role          String    @default("Owner") // Owner, Admin, Manager, Finance, Purchasing, Warehouse, Cashier, Analyst
+  businessId    String?
+  business      Business? @relation(fields: [businessId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  transactions  Transaction[]
+  auditLogs     AuditLog[]
+  importJobs    ImportJob[]
+}
+
+model Business {
+  id                String   @id @default(cuid())
+  name              String
+  category          String
+  location          String?
+  currency          String   @default("IDR")
+  taxRate           Float    @default(0)
+  minCashReserve    Float    @default(20000000)
+  defaultLeadTime   Int      @default(4)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  users             User[]
+  products          Product[]
+  categories        ProductCategory[]
+  suppliers         Supplier[]
+  transactions      Transaction[]
+  cashflows         CashFlow[]
+  expenses          Expense[]
+  purchaseOrders    PurchaseOrder[]
+  forecasts         Forecast[]
+  recommendations   Recommendation[]
+  externalSignals   ExternalSignal[]
+  alerts            Alert[]
+  auditLogs         AuditLog[]
+  importJobs        ImportJob[]
+  locations         Location[]
+}
+
+model Location {
+  id          String   @id @default(cuid())
+  name        String
+  type        String   @default("Store") // Store, Warehouse, Marketplace
+  address     String?
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id])
+  createdAt   DateTime @default(now())
+
+  inventory   Inventory[]
+}
+
+// ============================================================
+// PRODUCTS
+// ============================================================
+
+model ProductCategory {
+  id          String    @id @default(cuid())
+  name        String
+  parentId    String?
+  parent      ProductCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children    ProductCategory[] @relation("CategoryHierarchy")
+  businessId  String
+  business    Business  @relation(fields: [businessId], references: [id])
+  createdAt   DateTime  @default(now())
+
+  products    Product[]
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  sku         String
+  name        String
+  description String?
+  categoryId  String?
+  category    ProductCategory? @relation(fields: [categoryId], references: [id])
+  costPrice   Float    @default(0)
+  sellPrice   Float    @default(0)
+  unit        String   @default("pcs")
+  status      String   @default("Active") // New, Active, Seasonal, SlowMoving, Discontinued
+  barcode     String?
+  imageUrl    String?
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  aliases           ProductAlias[]
+  inventory         Inventory[]
+  inventoryMovements InventoryMovement[]
+  transactionItems  TransactionItem[]
+  supplierProducts  SupplierProduct[]
+  purchaseItems     PurchaseItem[]
+  forecasts         Forecast[]
+  recommendations   Recommendation[]
+  stockOpnames      StockOpname[]
+
+  @@unique([sku, businessId])
+}
+
+model ProductAlias {
+  id        String  @id @default(cuid())
+  alias     String
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+// ============================================================
+// INVENTORY
+// ============================================================
+
+model Inventory {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  locationId  String?
+  location    Location? @relation(fields: [locationId], references: [id])
+  onHand      Int      @default(0)
+  reserved    Int      @default(0)
+  incoming    Int      @default(0)
+  damaged     Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  @@unique([productId, locationId])
+}
+
+model InventoryMovement {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  type        String   // IN, OUT, ADJUSTMENT, TRANSFER, DAMAGED
+  quantity    Int
+  reason      String?
+  reference   String?  // e.g., transaction ID, PO ID
+  createdAt   DateTime @default(now())
+}
+
+model StockOpname {
+  id          String   @id @default(cuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  systemQty   Int
+  actualQty   Int
+  difference  Int
+  reason      String?
+  status      String   @default("Pending") // Pending, Approved, Rejected
+  createdAt   DateTime @default(now())
+}
+
+// ============================================================
+// TRANSACTIONS (POS)
+// ============================================================
+
+model Transaction {
+  id              String   @id @default(cuid())
+  transactionNo   String
+  date            DateTime @default(now())
+  subtotal        Float    @default(0)
+  discount        Float    @default(0)
+  tax             Float    @default(0)
+  total           Float    @default(0)
+  paymentMethod   String   @default("Cash") // Cash, Transfer, QRIS, Debit, Credit
+  paymentAmount   Float    @default(0)
+  changeAmount    Float    @default(0)
+  status          String   @default("Completed") // Completed, Pending, Cancelled, Refunded, PartiallyRefunded
+  notes           String?
+  customerId      String?
+  cashierId       String?
+  cashier         User?    @relation(fields: [cashierId], references: [id])
+  businessId      String
+  business        Business @relation(fields: [businessId], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  items           TransactionItem[]
+  refunds         Refund[]
+
+  @@unique([transactionNo, businessId])
+}
+
+model TransactionItem {
+  id            String      @id @default(cuid())
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product     @relation(fields: [productId], references: [id])
+  quantity      Int
+  unitPrice     Float
+  discount      Float       @default(0)
+  subtotal      Float
+  createdAt     DateTime    @default(now())
+}
+
+model Refund {
+  id            String      @id @default(cuid())
+  transactionId String
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+  amount        Float
+  reason        String?
+  createdAt     DateTime    @default(now())
+}
+
+// ============================================================
+// SUPPLIERS & PURCHASING
+// ============================================================
+
+model Supplier {
+  id            String   @id @default(cuid())
+  name          String
+  contactName   String?
+  phone         String?
+  email         String?
+  address       String?
+  paymentTerms  String?  // COD, NET30, etc.
+  defaultLeadTime Int    @default(4)
+  reliability   Float    @default(0) // 0-100 score
+  businessId    String
+  business      Business @relation(fields: [businessId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  products      SupplierProduct[]
+  purchaseOrders PurchaseOrder[]
+}
+
+model SupplierProduct {
+  id          String   @id @default(cuid())
+  supplierId  String
+  supplier    Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  price       Float
+  moq         Int      @default(1) // Minimum Order Quantity
+  leadTime    Int?     // Override supplier default
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([supplierId, productId])
+}
+
+model PurchaseOrder {
+  id              String   @id @default(cuid())
+  poNumber        String
+  supplierId      String
+  supplier        Supplier @relation(fields: [supplierId], references: [id])
+  status          String   @default("Draft") // Draft, Sent, PartialReceived, Received, Cancelled
+  totalAmount     Float    @default(0)
+  expectedArrival DateTime?
+  notes           String?
+  businessId      String
+  business        Business @relation(fields: [businessId], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  items           PurchaseItem[]
+  goodsReceipts   GoodsReceipt[]
+
+  @@unique([poNumber, businessId])
+}
+
+model PurchaseItem {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  productId       String
+  product         Product       @relation(fields: [productId], references: [id])
+  quantity        Int
+  receivedQty     Int           @default(0)
+  unitPrice       Float
+  subtotal        Float
+  createdAt       DateTime      @default(now())
+}
+
+model GoodsReceipt {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  receivedDate    DateTime      @default(now())
+  notes           String?
+  createdAt       DateTime      @default(now())
+
+  items           GoodsReceiptItem[]
+}
+
+model GoodsReceiptItem {
+  id              String        @id @default(cuid())
+  goodsReceiptId  String
+  goodsReceipt    GoodsReceipt  @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  productId       String
+  quantity        Int
+  createdAt       DateTime      @default(now())
+}
+
+// ============================================================
+// CASHFLOW
+// ============================================================
+
+model CashFlow {
+  id          String   @id @default(cuid())
+  type        String   // IN, OUT
+  category    String
+  amount      Float
+  date        DateTime @default(now())
+  description String?
+  reference   String?  // transaction ID, PO ID, etc.
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id])
+  createdAt   DateTime @default(now())
+}
+
+model Expense {
+  id          String   @id @default(cuid())
+  category    String
+  amount      Float
+  date        DateTime @default(now())
+  description String?
+  isRecurring Boolean  @default(false)
+  recurringDay Int?    // Day of month for recurring
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id])
+  createdAt   DateTime @default(now())
+}
+
+// ============================================================
+// FORECASTING & INTELLIGENCE
+// ============================================================
+
+model Forecast {
+  id              String   @id @default(cuid())
+  productId       String?
+  product         Product? @relation(fields: [productId], references: [id])
+  type            String   @default("demand") // demand, cashflow
+  date            DateTime
+  horizon         Int      @default(7) // days
+  predictedValue  Float
+  confidence      String   @default("Low") // Low, Medium, Medium-High, High
+  method          String   @default("moving_average")
+  dataPoints      Int      @default(0)
+  dataQuality     Float    @default(0) // 0-100
+  mape            Float?   // Mean Absolute Percentage Error
+  factors         String?  // JSON string of factors
+  businessId      String
+  business        Business @relation(fields: [businessId], references: [id])
+  createdAt       DateTime @default(now())
+}
+
+model ExternalSignal {
+  id              String   @id @default(cuid())
+  type            String   // event, weather, news, holiday
+  title           String
+  description     String?
+  date            DateTime
+  endDate         DateTime?
+  location        String?
+  relevance       Float    @default(0) // 0-100
+  impactEstimate  Float    @default(0) // percentage impact on demand
+  category        String?  // product category affected
+  status          String   @default("Active") // Active, Expired, Dismissed
+  businessId      String
+  business        Business @relation(fields: [businessId], references: [id])
+  createdAt       DateTime @default(now())
+}
+
+model Recommendation {
+  id              String   @id @default(cuid())
+  type            String   // restock, purchase, cashflow_warning, overstock, price_alert
+  priority        String   @default("P2") // P0, P1, P2, P3
+  productId       String?
+  product         Product? @relation(fields: [productId], references: [id])
+  title           String
+  description     String
+  reasoning       String   // Why this recommendation
+  action          String   // What to do
+  quantity        Int?     // Recommended quantity
+  estimatedCost   Float?
+  cashImpact      Float?
+  projectedCash   Float?
+  confidence      String   @default("Medium") // Low, Medium, Medium-High, High
+  status          String   @default("Pending") // Pending, Accepted, Rejected, Snoozed, Modified
+  rejectionReason String?
+  expiresAt       DateTime?
+  businessId      String
+  business        Business @relation(fields: [businessId], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Alert {
+  id          String   @id @default(cuid())
+  type        String   // stockout_risk, overstock, cashflow_risk, unusual_sales, payment_due, forecast_deviation
+  severity    String   @default("Medium") // Low, Medium, High, Critical
+  title       String
+  message     String
+  isRead      Boolean  @default(false)
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id])
+  createdAt   DateTime @default(now())
+}
+
+// ============================================================
+// SYSTEM
+// ============================================================
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  entity      String   // e.g., Product, Inventory, Transaction
+  entityId    String?
+  action      String   // CREATE, UPDATE, DELETE, ADJUSTMENT
+  details     String?  // JSON of changes
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id])
+  createdAt   DateTime @default(now())
+}
+
+model ImportJob {
+  id              String   @id @default(cuid())
+  fileName        String
+  fileType        String   // csv, xlsx
+  status          String   @default("Pending") // Pending, Mapping, Validating, Importing, Completed, Failed
+  totalRows       Int      @default(0)
+  validRows       Int      @default(0)
+  errorRows       Int      @default(0)
+  duplicateRows   Int      @default(0)
+  columnMapping   String?  // JSON
+  validationErrors String? // JSON
+  userId          String?
+  user            User?    @relation(fields: [userId], references: [id])
+  businessId      String
+  business        Business @relation(fields: [businessId], references: [id])
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model ImportMapping {
+  id            String   @id @default(cuid())
+  name          String
+  fileSignature String   // Hash of column names to detect same format
+  mapping       String   // JSON of column mappings
+  createdAt     DateTime @default(now())
+}
