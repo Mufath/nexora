@@ -1,4 +1,4 @@
-# NEXORA — Sistem Operasi Bisnis & Platform Business Intelligence
+# NEXORA: Sistem Operasi Bisnis & Platform Business Intelligence
 
 <p>
   <a href="./README.md">English</a> · <strong>Bahasa Indonesia</strong>
@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Prisma-6-2D3748?logo=prisma&logoColor=white" alt="Prisma" />
 </p>
 
-**NEXORA** adalah platform **Business Operating System & Business Intelligence (BI)** *full-stack* yang dirancang untuk bisnis ritel dan UMKM. Platform ini menyatukan operasional harian — **Point of Sale (POS), inventaris multi-lokasi, pembelian, dan arus kas** — dengan **peramalan permintaan (*demand forecasting*), kalender sinyal eksternal, dan rekomendasi aksi berprioritas** dalam satu aplikasi web terpadu.
+**NEXORA** adalah platform **Business Operating System & Business Intelligence (BI)** *full-stack* yang dirancang untuk bisnis ritel dan UMKM. Platform ini menyatukan operasional harian (**Point of Sale (POS), inventaris multi-lokasi, pembelian, dan arus kas**) dengan **peramalan permintaan (*demand forecasting*), kalender sinyal eksternal, dan rekomendasi aksi berprioritas** dalam satu aplikasi web terpadu.
 
 ---
 

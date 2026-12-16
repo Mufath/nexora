@@ -1,4 +1,4 @@
-# NEXORA — Business Operating System & BI Platform
+# NEXORA: Business Operating System & BI Platform
 
 <p>
   <strong>English</strong> · <a href="./README.id.md">Bahasa Indonesia</a>
@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/Prisma-6-2D3748?logo=prisma&logoColor=white" alt="Prisma" />
 </p>
 
-**NEXORA** is a full-stack **Business Operating System & Business Intelligence (BI)** platform tailored for retail SMEs. It unifies day-to-day retail operations — **Point of Sale (POS), multi-location inventory, purchasing, and cashflow** — with **demand forecasting, external signal calendars, and prioritized operational recommendations** inside one modern web workspace.
+**NEXORA** is a full-stack **Business Operating System & Business Intelligence (BI)** platform tailored for retail SMEs. It unifies day-to-day retail operations (**Point of Sale (POS), multi-location inventory, purchasing, and cashflow**) with **demand forecasting, external signal calendars, and prioritized operational recommendations** inside one modern web workspace.
 
 ---
 
